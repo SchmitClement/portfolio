@@ -1463,22 +1463,16 @@
                 ctx.font = "600 19px Inter, sans-serif";
                 ctx.fillText("Orléans (45) • Permis B (Véhiculé) • Anglais B2", x + 215, y + 122);
 
-                // Frise chronologique visuelle Bac -> BUT
+                // Étapes du parcours académique (sans trait traversant)
                 const lineY = y + 168;
-                ctx.strokeStyle = "#fbbf24";
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.moveTo(x + 225, lineY);
-                ctx.lineTo(x + w - 65, lineY);
-                ctx.stroke();
 
                 [
                     { px: x + 225, year: "2023–2024", label: "Bac NSI & Maths (Mention)" },
-                    { px: x + 520, year: "2024–2027", label: "BUT 3 Informatique • IUT Orléans" }
+                    { px: x + 560, year: "2024–2027", label: "BUT 3 Informatique • IUT Orléans" }
                 ].forEach(pt => {
                     ctx.fillStyle = "#fbbf24";
                     ctx.beginPath();
-                    ctx.arc(pt.px, lineY, 8, 0, Math.PI * 2);
+                    ctx.arc(pt.px, lineY, 7, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.fillStyle = "#fef3c7";
                     ctx.font = "700 15px Inter, sans-serif";
