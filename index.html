@@ -1,0 +1,2326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Le Grand Cinéma — Clément Schmit | Portfolio 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050203;
+            font-family: 'Inter', sans-serif;
+            color: #f4f4f5;
+        }
+        #webgl-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .font-cinema {
+            font-family: 'Cinzel', serif;
+        }
+        .glass-bar {
+            background: rgba(14, 4, 7, 0.88);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(217, 119, 6, 0.35);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.95);
+        }
+        .btn-cinema {
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .btn-cinema:hover {
+            transform: translateY(-2px);
+        }
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.75; }
+            50% { opacity: 1; }
+        }
+        .animate-pulse-slow {
+            animation: pulseGlow 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Scène 3D WebGL -->
+    <div id="webgl-container"></div>
+
+    <!-- Bandeau supérieur discret -->
+    <header class="fixed top-0 left-0 right-0 z-20 pointer-events-none px-4 sm:px-8 pt-4 sm:pt-5 flex items-center justify-between gap-3">
+        <div class="pointer-events-auto flex items-center gap-3 glass-bar px-4 py-2.5 rounded-full">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+            <div>
+                <p class="font-cinema text-xs sm:text-sm tracking-[0.22em] text-amber-300 font-bold uppercase">Clément Schmit</p>
+                <p id="location-subtitle" class="text-[11px] text-rose-200/70">Le Vestibule Rouge • Billetterie &amp; Salles</p>
+            </div>
+        </div>
+
+        <div class="pointer-events-auto flex items-center gap-2">
+            <button id="btn-back-lobby" class="hidden btn-cinema glass-bar px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium text-red-300 hover:text-white hover:border-red-500 flex items-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
+                <span>Retour au Hall</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Aperçu rapide au survol d'une affiche dans le hall -->
+    <div id="lobby-hover-card" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-all duration-300 translate-y-2 w-[92%] max-w-md">
+        <div class="glass-bar rounded-2xl px-5 py-3.5 text-center border-red-500/40">
+            <p id="hover-hall" class="text-[11px] uppercase tracking-[0.25em] text-red-400 font-semibold">SALLE 01</p>
+            <h3 id="hover-title" class="font-cinema text-base sm:text-lg text-white font-bold mt-0.5">LE PROFIL</h3>
+            <p id="hover-desc" class="text-xs text-zinc-300 mt-1">Cliquez sur l'affiche pour entrer en salle et lancer la projection.</p>
+        </div>
+    </div>
+
+    <!-- Barre de navigation des salles (en bas) -->
+    <nav class="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-3xl">
+        <div class="glass-bar rounded-2xl sm:rounded-full p-1.5 sm:p-2 flex flex-wrap sm:flex-nowrap items-center justify-center gap-1.5 sm:gap-2">
+            <button data-film="0" class="film-nav-btn btn-cinema flex-1 min-w-[130px] px-3 py-2 rounded-xl sm:rounded-full text-xs font-medium text-zinc-200 hover:bg-red-500/20 border border-transparent hover:border-red-500/40 flex items-center justify-center gap-2 cursor-pointer">
+                <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                <span>01. Le Profil</span>
+            </button>
+            <button data-film="1" class="film-nav-btn btn-cinema flex-1 min-w-[130px] px-3 py-2 rounded-xl sm:rounded-full text-xs font-medium text-zinc-200 hover:bg-blue-500/20 border border-transparent hover:border-blue-500/40 flex items-center justify-center gap-2 cursor-pointer">
+                <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                <span>02. Stage EDF</span>
+            </button>
+            <button data-film="2" class="film-nav-btn btn-cinema flex-1 min-w-[130px] px-3 py-2 rounded-xl sm:rounded-full text-xs font-medium text-zinc-200 hover:bg-emerald-500/20 border border-transparent hover:border-emerald-500/40 flex items-center justify-center gap-2 cursor-pointer">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span>03. Productions</span>
+            </button>
+            <button data-film="3" class="film-nav-btn btn-cinema flex-1 min-w-[130px] px-3 py-2 rounded-xl sm:rounded-full text-xs font-medium text-zinc-200 hover:bg-amber-500/20 border border-transparent hover:border-amber-500/40 flex items-center justify-center gap-2 cursor-pointer">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span>04. Technique</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Notification toast sans alert() -->
+    <div id="toast-msg" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-all duration-300 -translate-y-2">
+        <div class="glass-bar px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium text-red-200 border-red-500/50 flex items-center gap-2">
+            <span>✓</span>
+            <span id="toast-text">Adresse e-mail copiée dans le presse-papiers</span>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. DONNÉES DU PORTFOLIO DE CLÉMENT SCHMIT (STRUCTURÉES EN 4 FILMS / SALLES)
+        // =========================================================================
+        const FILMS = [
+            {
+                id: 0,
+                hall: "SALLE 01",
+                badge: "DOCUMENTAIRE • PROFIL & FORMATION",
+                title: "LE PROFIL",
+                subtitle: "Clément Schmit — 20 ans • Recherche de Stage BUT 3 Informatique",
+                synopsis: "Étudiant en 3ème année de BUT Informatique à l'IUT d'Orléans, passionné par le développement logiciel et le cinéma.",
+                accentHex: "#ef4444",
+                secondaryHex: "#38bdf8",
+                lightColor: 0xef4444,
+                beamColor: 0xf87171,
+                posterPalette: ["#140507", "#7f1d1d", "#f87171"],
+                posterX: -10.8,
+                posterY: 4.15,
+                posterZ: 10.36,
+                posterRotY: 0,
+                sections: [
+                    {
+                        heading: "IDENTITÉ & MOBILITÉ",
+                        items: [
+                            "Nom : Clément Schmit (20 ans)",
+                            "Adresse : 48, rue des montées, 45100 Orléans",
+                            "Mobilité : Permis B (véhiculé)",
+                            "Objectif : Stage de fin d'études (BUT Informatique 3ème année)"
+                        ]
+                    },
+                    {
+                        heading: "FORMATION ACADÉMIQUE",
+                        items: [
+                            "2024 – 2027 : BUT Informatique — IUT d'Orléans",
+                            "2023 – 2024 : Baccalauréat Général (Spécialités NSI & Mathématiques)",
+                            "Établissement : Lycée François Villon, Beaugency (45) — Obtenu avec Mention"
+                        ]
+                    },
+                    {
+                        heading: "LANGUES & CENTRES D'INTÉRÊT",
+                        items: [
+                            "Anglais LV1 : Niveau B2 (CECRL) — Bonne compréhension & expression orale",
+                            "Cinéma : Science-Fiction, Thriller, Animation",
+                            "Voyages internationaux : Japon, États-Unis, Australie, Autriche, Rhodes"
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 1,
+                hall: "SALLE 02",
+                badge: "THRILLER CYBER & TERRAIN • EXPÉRIENCES",
+                title: "OPÉRATION PHISHING",
+                subtitle: "Stage Développeur chez EDF (04/2026) & Expérience Terrain",
+                synopsis: "Conception d'une application de gestion de campagnes de sensibilisation au phishing et refonte applicative chez EDF.",
+                accentHex: "#3b82f6",
+                secondaryHex: "#ef4444",
+                lightColor: 0x3b82f6,
+                beamColor: 0x60a5fa,
+                posterPalette: ["#050b18", "#1e3a8a", "#60a5fa"],
+                posterX: -5.6,
+                posterY: 4.15,
+                posterZ: 10.36,
+                posterRotY: 0,
+                sections: [
+                    {
+                        heading: "STAGE DÉVELOPPEUR — EDF (04/2026 • 2 MOIS)",
+                        items: [
+                            "Réalisation d'une application complète de gestion de campagnes de phishing",
+                            "Conception, modélisation et implémentation de la base de données",
+                            "Refonte d'une application existante (Stack : SQL, PHP, HTML/CSS, Gitea)",
+                            "Organisation : Développeur en autonomie (équipe de 1 personne avec supervision)"
+                        ]
+                    },
+                    {
+                        heading: "EXPÉRIENCE COMPLÉMENTAIRE — UNION PRIMEUR DRY (06/2026)",
+                        items: [
+                            "Contrat CDD en manutention agricole : tri et calibrage de cerises",
+                            "Rigueur opérationnelle, cadence soutenue et travail d'équipe sur ligne"
+                        ]
+                    },
+                    {
+                        heading: "APPORT PROFESSIONNEL",
+                        items: [
+                            "Sensibilisation aux enjeux de cybersécurité en environnement industriel",
+                            "Maîtrise du cycle complet : analyse du besoin, base de données et livraison"
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 2,
+                hall: "SALLE 03",
+                badge: "ANTHOLOGIE COLLABORATIVE • PROJETS IUT",
+                title: "LES PRODUCTIONS",
+                subtitle: "Applications Web & Logiciels Lourds réalisés en Équipe (2024 – 2026)",
+                synopsis: "Deux réalisations majeures menées en équipe de 4 développeurs : plateforme web pour un club d'escrime et logiciel de gestion de librairie.",
+                accentHex: "#10b981",
+                secondaryHex: "#38bdf8",
+                lightColor: 0x10b981,
+                beamColor: 0x34d399,
+                posterPalette: ["#04130e", "#065f46", "#34d399"],
+                posterX: 5.6,
+                posterY: 4.15,
+                posterZ: 10.36,
+                posterRotY: 0,
+                sections: [
+                    {
+                        heading: "PRODUCTION I — APPLICATION WEB POUR UN CLUB D'ESCRIME",
+                        items: [
+                            "Création d'une application web complète de gestion pour un club d'escrime",
+                            "Conception et administration de la base de données relationnelle",
+                            "Technologies utilisées : Python, Flask, SQL, HTML5 et CSS3",
+                            "Rôle : Développeur au sein d'une équipe agile de 4 personnes"
+                        ]
+                    },
+                    {
+                        heading: "PRODUCTION II — LOGICIEL DE GESTION POUR UNE LIBRAIRIE",
+                        items: [
+                            "Développement d'une application desktop riche pour la gestion d'une librairie",
+                            "Modélisation et requêtage de la base de données (stocks, ventes, catalogue)",
+                            "Technologies utilisées : Java (POO), JavaFX et SQL",
+                            "Rôle : Développeur au sein d'une équipe de 4 personnes"
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 3,
+                hall: "SALLE 04",
+                badge: "GÉNÉRIQUE TECHNIQUE • STACK & CONTACT",
+                title: "ARSENAL & CONTACT",
+                subtitle: "Langages, Architecture Logicielle & Coordonnées Directes",
+                synopsis: "Ensemble des technologies maîtrisées et coordonnées directes pour planifier un entretien de stage.",
+                accentHex: "#f59e0b",
+                secondaryHex: "#ef4444",
+                lightColor: 0xf59e0b,
+                beamColor: 0xfbbf24,
+                posterPalette: ["#140d04", "#78350f", "#fbbf24"],
+                posterX: 10.8,
+                posterY: 4.15,
+                posterZ: 9.85,
+                posterRotY: 0,
+                isContactFilm: true,
+                posterX: 10.8,
+                posterY: 4.15,
+                posterZ: 10.36,
+                posterRotY: 0,
+                sections: [
+                    {
+                        heading: "LANGAGES DE PROGRAMMATION & BASES DE DONNÉES",
+                        items: [
+                            "Java (Programmation Orientée Objet, interfaces graphiques JavaFX)",
+                            "Python (Programmation Orientée Objet, micro-framework web Flask)",
+                            "Développement Web : PHP, HTML5, CSS3",
+                            "Bases de données relationnelles : SQL (Oracle, MariaDB)"
+                        ]
+                    },
+                    {
+                        heading: "MÉTHODOLOGIE & ENVIRONNEMENT",
+                        items: [
+                            "Conception logicielle : Modélisation UML & Architecture MVC",
+                            "Outils & Versioning : Git, GitHub, Gitea, Visual Studio Code, Bash"
+                        ]
+                    },
+                    {
+                        heading: "CONTACTER CLÉMENT SCHMIT",
+                        items: [
+                            "E-mail : clement.schmit41@gmail.com",
+                            "Téléphone : 06 13 21 37 71",
+                            "Localisation : 48, rue des montées, 45100 Orléans (Permis B)"
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        // =========================================================================
+        // 2. INITIALISATION DE LA SCÈNE THREE.JS
+        // =========================================================================
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x060204);
+        scene.fog = new THREE.FogExp2(0x080204, 0.018);
+
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 140);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.88;
+        container.appendChild(renderer.domElement);
+
+        // Coordonnées caméra : Arrivée depuis le parvis d'entrée -> Hall Billetterie -> Salle
+        const ENTRANCE_CAM_POS = new THREE.Vector3(0, 2.35, 31.5);
+        const LOBBY_CAM_POS = new THREE.Vector3(0, 2.35, 22.8);
+        const LOBBY_LOOK_AT = new THREE.Vector3(0, 2.55, 9.5);
+
+        const THEATER_CAM_POS = new THREE.Vector3(0, 4.65, -14.2);
+        const THEATER_LOOK_AT = new THREE.Vector3(0, 5.05, -25.2);
+
+        const currentCamPos = ENTRANCE_CAM_POS.clone();
+        const targetCamPos = LOBBY_CAM_POS.clone();
+        const currentLookAt = LOBBY_LOOK_AT.clone();
+        const targetLookAt = LOBBY_LOOK_AT.clone();
+
+        let entranceDoorProgress = 0;
+        let mouseX = 0;
+        let mouseY = 0;
+
+        // =========================================================================
+        // 3. TEXTURES PROCÉDURALES (CHEVRONS TWIN PEAKS, RIDEAUX DRAPÉS & AFFICHES)
+        // =========================================================================
+        function createDarkCarpetTexture() {
+            // Sol iconique en chevrons noir et blanc / ivoire de la Red Room (Twin Peaks)
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#090708';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const stripeW = 64;
+            ctx.strokeStyle = '#dfd8cc';
+            ctx.lineWidth = stripeW;
+            ctx.lineCap = 'square';
+            ctx.lineJoin = 'miter';
+
+            for (let y = -256; y <= 768; y += stripeW * 2) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(128, y + 128);
+                ctx.lineTo(256, y);
+                ctx.lineTo(384, y + 128);
+                ctx.lineTo(512, y);
+                ctx.stroke();
+            }
+
+            // Légère patine sombre cinématographique sur les chevrons
+            ctx.fillStyle = 'rgba(12, 4, 6, 0.34)';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(9, 10);
+            return tex;
+        }
+
+        function createVelvetCurtainTexture() {
+            // Texture de rideaux de velours rouge lourdement plissés (façon Club Silencio / Red Room)
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            const folds = 16;
+            const foldW = 512 / folds;
+            for (let i = 0; i < folds; i++) {
+                const x = i * foldW;
+                const grad = ctx.createLinearGradient(x, 0, x + foldW, 0);
+                grad.addColorStop(0, '#1f0206');
+                grad.addColorStop(0.28, '#6b0814');
+                grad.addColorStop(0.52, '#990d1e');
+                grad.addColorStop(0.78, '#4a040c');
+                grad.addColorStop(1, '#180104');
+                ctx.fillStyle = grad;
+                ctx.fillRect(x, 0, foldW + 1, 512);
+            }
+
+            // Vignettage vertical haut/bas des draperies
+            const vGrad = ctx.createLinearGradient(0, 0, 0, 512);
+            vGrad.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+            vGrad.addColorStop(0.25, 'rgba(0, 0, 0, 0)');
+            vGrad.addColorStop(0.8, 'rgba(0, 0, 0, 0)');
+            vGrad.addColorStop(1, 'rgba(0, 0, 0, 0.65)');
+            ctx.fillStyle = vGrad;
+            ctx.fillRect(0, 0, 512, 512);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.repeat.set(6, 1);
+            return tex;
+        }
+
+        function createNeonSignTexture(text, primaryColor = "#d97706", secondaryColor = "#991b1b") {
+            const c = document.createElement('canvas');
+            c.width = 1024;
+            c.height = 220;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#090305';
+            ctx.fillRect(0, 0, 1024, 220);
+
+            // Double encadrement Art Déco / Twin Peaks or et émeraude sombre
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(14, 14, 996, 192);
+
+            ctx.strokeStyle = '#065f46';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(26, 26, 972, 168);
+
+            ctx.shadowColor = '#b45309';
+            ctx.shadowBlur = 22;
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = '900 48px Cinzel, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 512, 112);
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createExitSignTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 128;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#059669';
+            ctx.fillRect(0, 0, 256, 128);
+            ctx.strokeStyle = '#6ee7b7';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(6, 6, 244, 116);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 42px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('SALLE →', 128, 66);
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createPosterTexture(film) {
+            const c = document.createElement('canvas');
+            c.width = 600;
+            c.height = 900;
+            const ctx = c.getContext('2d');
+
+            // Fond clair-obscur lynchéen (velours bordeaux, nuit d'encre, forêt de sapins, or ancien)
+            const bg = ctx.createLinearGradient(0, 0, 0, 900);
+            if (film.id === 0) {
+                bg.addColorStop(0, '#140306');
+                bg.addColorStop(0.48, '#580914');
+                bg.addColorStop(0.88, '#160407');
+                bg.addColorStop(1, '#070102');
+            } else if (film.id === 1) {
+                bg.addColorStop(0, '#040914');
+                bg.addColorStop(0.48, '#0f2342');
+                bg.addColorStop(0.88, '#070d1a');
+                bg.addColorStop(1, '#020408');
+            } else if (film.id === 2) {
+                bg.addColorStop(0, '#04120c');
+                bg.addColorStop(0.48, '#0d3324');
+                bg.addColorStop(0.88, '#061710');
+                bg.addColorStop(1, '#020805');
+            } else {
+                bg.addColorStop(0, '#140c04');
+                bg.addColorStop(0.48, '#45270b');
+                bg.addColorStop(0.88, '#140b03');
+                bg.addColorStop(1, '#070401');
+            }
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, 600, 900);
+
+            // Composition symbolique inspirée du cinéma de David Lynch
+            ctx.save();
+            if (film.id === 0) {
+                // Rideaux plissés de la Red Room + faisceau de projecteur 35mm & chevrons
+                for (let f = 0; f < 12; f++) {
+                    const fx = f * 50;
+                    const fg = ctx.createLinearGradient(fx, 120, fx + 50, 120);
+                    fg.addColorStop(0, 'rgba(0,0,0,0.45)');
+                    fg.addColorStop(0.5, 'rgba(220,38,38,0.14)');
+                    fg.addColorStop(1, 'rgba(0,0,0,0.5)');
+                    ctx.fillStyle = fg;
+                    ctx.fillRect(fx, 120, 50, 480);
+                }
+                const spot = ctx.createRadialGradient(300, 380, 15, 300, 380, 210);
+                spot.addColorStop(0, 'rgba(254, 243, 199, 0.35)');
+                spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = spot;
+                ctx.fillRect(60, 150, 480, 450);
+            } else if (film.id === 1) {
+                // Route nocturne infinie & lignes électriques dans la brume (Lost Highway / Twin Peaks)
+                const moon = ctx.createRadialGradient(300, 290, 10, 300, 290, 210);
+                moon.addColorStop(0, 'rgba(254, 240, 138, 0.32)');
+                moon.addColorStop(0.5, 'rgba(56, 189, 248, 0.12)');
+                moon.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = moon;
+                ctx.fillRect(0, 100, 600, 500);
+
+                // Perspective de route sombre avec ligne médiane ambrée
+                ctx.fillStyle = 'rgba(5, 8, 15, 0.85)';
+                ctx.beginPath();
+                ctx.moveTo(275, 380);
+                ctx.lineTo(325, 380);
+                ctx.lineTo(520, 620);
+                ctx.lineTo(80, 620);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 4;
+                ctx.setLineDash([18, 16]);
+                ctx.beginPath();
+                ctx.moveTo(300, 385);
+                ctx.lineTo(300, 610);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            } else if (film.id === 2) {
+                // Forêt de sapins de Douglas dans le brouillard + lames croisées
+                const mist = ctx.createRadialGradient(300, 360, 20, 300, 360, 240);
+                mist.addColorStop(0, 'rgba(209, 250, 229, 0.25)');
+                mist.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = mist;
+                ctx.fillRect(0, 120, 600, 480);
+
+                // Silhouettes de sapins en arrière-plan
+                ctx.fillStyle = 'rgba(2, 12, 8, 0.82)';
+                [90, 165, 435, 510].forEach(tx => {
+                    ctx.beginPath();
+                    ctx.moveTo(tx, 250);
+                    ctx.lineTo(tx - 45, 560);
+                    ctx.lineTo(tx + 45, 560);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+
+                ctx.strokeStyle = 'rgba(254, 243, 199, 0.52)';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.moveTo(185, 515);
+                ctx.lineTo(415, 275);
+                ctx.moveTo(415, 515);
+                ctx.lineTo(185, 275);
+                ctx.stroke();
+            } else {
+                // Clé bleue mystérieuse & engrenage industriel façon Eraserhead / Mulholland Drive
+                const warmHalo = ctx.createRadialGradient(300, 390, 20, 300, 390, 230);
+                warmHalo.addColorStop(0, 'rgba(251, 191, 36, 0.35)');
+                warmHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = warmHalo;
+                ctx.fillRect(0, 140, 600, 500);
+
+                ctx.translate(300, 390);
+                [140, 108, 74].forEach((rad, i) => {
+                    ctx.strokeStyle = i === 1 ? 'rgba(56, 189, 248, 0.45)' : 'rgba(253, 224, 71, 0.35)';
+                    ctx.lineWidth = i === 0 ? 4 : 2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rad, 0, Math.PI * 2);
+                    ctx.stroke();
+                });
+            }
+            ctx.restore();
+
+            // Grain argentique 35mm prononcé
+            for (let i = 0; i < 3200; i++) {
+                const gx = (i * 173) % 600;
+                const gy = (i * 293) % 900;
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(255,245,230,0.035)' : 'rgba(0,0,0,0.07)';
+                ctx.fillRect(gx, gy, 2, 2);
+            }
+
+            // Dégradé sombre bas d'affiche
+            const bottomFade = ctx.createLinearGradient(0, 470, 0, 900);
+            bottomFade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+            bottomFade.addColorStop(0.45, 'rgba(10, 3, 5, 0.88)');
+            bottomFade.addColorStop(1, 'rgba(5, 1, 2, 0.99)');
+            ctx.fillStyle = bottomFade;
+            ctx.fillRect(0, 470, 600, 430);
+
+            // Accroche énigmatique façon David Lynch
+            ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
+            ctx.font = '600 14px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            const taglines = [
+                "« LES ALGORITHMES NE SONT PAS CE QU'ILS SEMBLENT ÊTRE »",
+                "« UNE ROUTE NOCTURNE AU CŒUR DES RÉSEAUX D'EDF »",
+                "« DERRIÈRE LE RIDEAU : DEUX ARCHITECTURES EN QUATRE ACTES »",
+                "« SILENCIO • CHAQUE MÉCANISME A SA CLÉ »"
+            ];
+            ctx.fillText(taglines[film.id], 300, 56);
+
+            // Lauriers dorés façon générique Twin Peaks
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = '700 13px Inter, sans-serif';
+            ctx.fillText(`★  CLUB SILENCIO • IUT ORLÉANS • ${film.hall}  ★`, 300, 92);
+
+            // Grand titre typographique de cinéma avec lueur ambrée
+            ctx.fillStyle = '#fef3c7';
+            ctx.shadowColor = '#b45309';
+            ctx.shadowBlur = 16;
+            const titleLines = [
+                ["LE PROFIL"],
+                ["OPÉRATION", "PHISHING"],
+                ["LES", "PRODUCTIONS"],
+                ["ARSENAL", "& CONTACT"]
+            ][film.id];
+
+            if (titleLines.length === 1) {
+                ctx.font = '900 64px Cinzel, serif';
+                ctx.fillText(titleLines[0], 300, 645);
+            } else {
+                ctx.font = '900 52px Cinzel, serif';
+                ctx.fillText(titleLines[0], 300, 605);
+                ctx.fillText(titleLines[1], 300, 665);
+            }
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = '#fcd34d';
+            ctx.font = '500 15px Inter, sans-serif';
+            ctx.fillText("UNE MISE EN SCÈNE DE CLÉMENT SCHMIT", 300, 704);
+
+            // Billing Block condensé de cinéma
+            ctx.fillStyle = 'rgba(231, 229, 228, 0.62)';
+            ctx.font = '500 10px monospace';
+            const billingLines = [
+                "IUT D'ORLÉANS PRÉSENTE UNE PRODUCTION BUT INFORMATIQUE 3ÈME ANNÉE « CLÉMENT SCHMIT »",
+                "AVEC JAVA • PYTHON • FLASK • PHP • SQL ORACLE & MARIADB • JAVAFX • ARCHITECTURE MVC • UML",
+                "IMAGE & CONCEPTION CLÉMENT SCHMIT  MONTAGE GIT & GITEA  DIRECTION TECHNIQUE LYCÉE FRANÇOIS VILLON",
+                "PROJECTION EN SALLE OBSCURE • ENTRÉE LIBRE"
+            ];
+            billingLines.forEach((line, lIdx) => {
+                ctx.fillText(line, 300, 742 + lIdx * 16);
+            });
+
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(165, 822, 270, 38);
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = '700 15px Cinzel, serif';
+            const sessions = ["14H30", "17H15", "20H00", "22H30"];
+            ctx.fillText(`${film.hall}  •  SÉANCE ${sessions[film.id]}`, 300, 846);
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createScheduleBoardTexture() {
+            const c = document.createElement('canvas');
+            c.width = 1024;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#08080c';
+            ctx.fillRect(0, 0, 1024, 512);
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(10, 10, 1004, 492);
+
+            ctx.fillStyle = '#ef4444';
+            ctx.font = '900 32px Cinzel, serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('PROCHAINES SÉANCES • BILLETTERIE', 512, 58);
+
+            ctx.strokeStyle = '#27272a';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(40, 82);
+            ctx.lineTo(984, 82);
+            ctx.stroke();
+
+            const times = ['14H30', '17H15', '20H00', '22H30'];
+            FILMS.forEach((f, idx) => {
+                const y = 138 + idx * 88;
+                ctx.fillStyle = idx % 2 === 0 ? '#111116' : '#0c0c10';
+                ctx.fillRect(40, y - 34, 944, 68);
+
+                ctx.fillStyle = f.accentHex;
+                ctx.font = '700 24px Inter, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText(f.hall, 64, y + 8);
+
+                ctx.fillStyle = '#f4f4f5';
+                ctx.font = '700 26px Cinzel, serif';
+                ctx.fillText(f.title, 220, y + 8);
+
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = '700 24px Inter, sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(`SÉANCE ${times[idx]} • DISPONIBLE`, 956, y + 8);
+            });
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createTicketKioskTexture(num) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 384;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(0, 0, 256, 384);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(8, 8, 240, 368);
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = '800 22px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`BORNE ${num}`, 128, 54);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 20px Cinzel, serif';
+            ctx.fillText('RETRAIT', 128, 125);
+            ctx.fillText('BILLETS', 128, 155);
+
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(38, 220, 180, 52);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 18px Inter, sans-serif';
+            ctx.fillText('ENTRÉE LIBRE', 128, 252);
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        // =========================================================================
+        // 4. MATÉRIAUX ARCHITECTURAUX SOMBRES & RIDEAUX DE VELOURS ROUGE
+        // =========================================================================
+        const carpetTex = createDarkCarpetTexture();
+        const carpetMat = new THREE.MeshStandardMaterial({
+            map: carpetTex,
+            roughness: 0.9,
+            metalness: 0.05
+        });
+
+        const velvetCurtainTex = createVelvetCurtainTexture();
+        const darkWallMat = new THREE.MeshStandardMaterial({
+            map: velvetCurtainTex,
+            color: 0xb91c1c,
+            roughness: 0.88,
+            metalness: 0.06
+        });
+
+        const redCeilingMat = new THREE.MeshStandardMaterial({
+            color: 0x1c0205,
+            roughness: 0.78,
+            metalness: 0.1
+        });
+
+        const blackMetalMat = new THREE.MeshStandardMaterial({
+            color: 0x09090b,
+            roughness: 0.35,
+            metalness: 0.85
+        });
+
+        const chromeMat = new THREE.MeshStandardMaterial({
+            color: 0xd4d4d8,
+            roughness: 0.15,
+            metalness: 0.95
+        });
+
+        const redLeatherMat = new THREE.MeshStandardMaterial({
+            color: 0x880814,
+            roughness: 0.45,
+            metalness: 0.1
+        });
+
+        const blackLeatherMat = new THREE.MeshStandardMaterial({
+            color: 0x141418,
+            roughness: 0.5,
+            metalness: 0.15
+        });
+
+        const redNeonMat = new THREE.MeshBasicMaterial({ color: 0xff1e27 });
+        const blueNeonMat = new THREE.MeshBasicMaterial({ color: 0x2563eb });
+        const cyanNeonMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+        // =========================================================================
+        // 5. HALL D'ACCUEIL : PARVIS, PORTES VITRÉES, BILLETTERIE & GALERIE
+        // =========================================================================
+        const lobbyGroup = new THREE.Group();
+        scene.add(lobbyGroup);
+
+        // Sol moquette sombre (parvis + hall)
+        const lobbyFloor = new THREE.Mesh(new THREE.PlaneGeometry(32, 30), carpetMat);
+        lobbyFloor.rotation.x = -Math.PI / 2;
+        lobbyFloor.position.set(0, 0, 22);
+        lobbyGroup.add(lobbyFloor);
+
+        // Tapis rouge central guidant vers les salles
+        const redRunnerMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.85 });
+        const redRunner = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 17.5), redRunnerMat);
+        redRunner.rotation.x = -Math.PI / 2;
+        redRunner.position.set(0, 0.012, 18.8);
+        lobbyGroup.add(redRunner);
+
+        // Plafond rouge profond + gorge néon rouge centrale + spots encastrés
+        const lobbyCeiling = new THREE.Mesh(new THREE.BoxGeometry(32, 0.4, 30), redCeilingMat);
+        lobbyCeiling.position.set(0, 7.6, 22);
+        lobbyGroup.add(lobbyCeiling);
+
+        const ceilingNeonStrip = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 26), redNeonMat);
+        ceilingNeonStrip.position.set(0, 7.36, 21.5);
+        lobbyGroup.add(ceilingNeonStrip);
+
+        const warmSpotMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
+        [-6.5, 6.5].forEach(xSpot => {
+            [13.5, 17.5, 21.5, 25.0].forEach(zSpot => {
+                const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 16), blackMetalMat);
+                bezel.position.set(xSpot, 7.38, zSpot);
+                const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.07, 16), warmSpotMat);
+                bulb.position.set(xSpot, 7.37, zSpot);
+                lobbyGroup.add(bezel, bulb);
+            });
+        });
+
+        // Murs latéraux du hall et cloison de séparation vers la salle (Z = 10)
+        const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.6, 7.6, 30), darkWallMat);
+        wallLeft.position.set(-15.5, 3.8, 22);
+        lobbyGroup.add(wallLeft);
+
+        const wallRight = new THREE.Mesh(new THREE.BoxGeometry(0.6, 7.6, 30), darkWallMat);
+        wallRight.position.set(15.5, 3.8, 22);
+        lobbyGroup.add(wallRight);
+
+        // Cloison frontale du hall avec ouverture centrale de 4.4m vers la salle
+        const frontWallLeft = new THREE.Mesh(new THREE.BoxGeometry(13.3, 7.6, 0.6), darkWallMat);
+        frontWallLeft.position.set(-8.85, 3.8, 10);
+        lobbyGroup.add(frontWallLeft);
+
+        const frontWallRight = new THREE.Mesh(new THREE.BoxGeometry(13.3, 7.6, 0.6), darkWallMat);
+        frontWallRight.position.set(8.85, 3.8, 10);
+        lobbyGroup.add(frontWallRight);
+
+        const frontWallHeader = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.2, 0.6), darkWallMat);
+        frontWallHeader.position.set(0, 6.0, 10);
+        lobbyGroup.add(frontWallHeader);
+
+        // Sas d'entrée vitré (Z = 27.2) avec portes automatiques coulissantes
+        const glassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x93c5fd,
+            transparent: true,
+            opacity: 0.24,
+            roughness: 0.1,
+            metalness: 0.1
+        });
+
+        const entranceWallL = new THREE.Mesh(new THREE.BoxGeometry(13.5, 7.6, 0.5), darkWallMat);
+        entranceWallL.position.set(-8.75, 3.8, 27.2);
+        lobbyGroup.add(entranceWallL);
+
+        const entranceWallR = new THREE.Mesh(new THREE.BoxGeometry(13.5, 7.6, 0.5), darkWallMat);
+        entranceWallR.position.set(8.75, 3.8, 27.2);
+        lobbyGroup.add(entranceWallR);
+
+        const entranceHeader = new THREE.Mesh(new THREE.BoxGeometry(4.0, 3.6, 0.5), darkWallMat);
+        entranceHeader.position.set(0, 5.8, 27.2);
+        lobbyGroup.add(entranceHeader);
+
+        const glassDoorLeft = new THREE.Group();
+        const glassPaneL = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.9, 0.08), glassMat);
+        const glassFrameL = new THREE.Mesh(new THREE.BoxGeometry(1.84, 3.94, 0.1), blackMetalMat);
+        glassFrameL.position.z = -0.02;
+        glassDoorLeft.add(glassPaneL);
+        glassDoorLeft.position.set(-0.9, 1.95, 27.2);
+        lobbyGroup.add(glassDoorLeft);
+
+        const glassDoorRight = new THREE.Group();
+        const glassPaneR = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.9, 0.08), glassMat);
+        glassDoorRight.add(glassPaneR);
+        glassDoorRight.position.set(0.9, 1.95, 27.2);
+        lobbyGroup.add(glassDoorRight);
+
+        // Enseigne d'accueil au-dessus de l'entrée vitrée
+        const welcomeSignMat = new THREE.MeshBasicMaterial({
+            map: createNeonSignTexture("BIENVENUE • LE GRAND CINÉMA", "#ff1e27", "#38bdf8")
+        });
+        const welcomeSign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.35), welcomeSignMat);
+        welcomeSign.position.set(0, 5.2, 27.5);
+        lobbyGroup.add(welcomeSign);
+
+        // =========================================================================
+        // 6. COMPTOIR BILLETTERIE, GUICHETS, ÉCRAN HORAIRES & CONFISERIE (GAUCHE)
+        // =========================================================================
+        const ticketCounterGroup = new THREE.Group();
+        ticketCounterGroup.position.set(-12.2, 0, 19.5);
+        lobbyGroup.add(ticketCounterGroup);
+
+        // Comptoir principal de billetterie
+        const counterBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.15, 7.8), blackMetalMat);
+        counterBase.position.set(0, 0.575, 0);
+        ticketCounterGroup.add(counterBase);
+
+        const counterTop = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.12, 8.0), redLeatherMat);
+        counterTop.position.set(0.1, 1.18, 0);
+        ticketCounterGroup.add(counterTop);
+
+        const counterNeon = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 7.7), redNeonMat);
+        counterNeon.position.set(1.12, 0.95, 0);
+        ticketCounterGroup.add(counterNeon);
+
+        // 3 postes de guichets avec écrans de caisse & panneaux numérotés
+        [-2.4, 0, 2.4].forEach((zPos, idx) => {
+            const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.62), blackMetalMat);
+            monitor.position.set(0.1, 1.48, zPos);
+            monitor.rotation.y = 0.25;
+            ticketCounterGroup.add(monitor);
+
+            const screenMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+            const monitorScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.34), screenMat);
+            monitorScreen.position.set(0.17, 1.48, zPos);
+            monitorScreen.rotation.y = Math.PI / 2 + 0.25;
+            ticketCounterGroup.add(monitorScreen);
+
+            const badgeTex = createNeonSignTexture(`GUICHET 0${idx + 1}`, "#ef4444", "#38bdf8");
+            const badge = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.34), new THREE.MeshBasicMaterial({ map: badgeTex }));
+            badge.position.set(-1.8, 3.2, zPos);
+            badge.rotation.y = Math.PI / 2;
+            ticketCounterGroup.add(badge);
+        });
+
+        // Grand écran numérique des prochaines séances au-dessus des guichets
+        const scheduleBoard = new THREE.Mesh(
+            new THREE.PlaneGeometry(5.6, 2.8),
+            new THREE.MeshBasicMaterial({ map: createScheduleBoardTexture() })
+        );
+        scheduleBoard.position.set(-2.7, 5.2, 0);
+        scheduleBoard.rotation.y = Math.PI / 2;
+        ticketCounterGroup.add(scheduleBoard);
+
+        // 2 Bornes automatiques de retrait de billets (à gauche près de l'entrée)
+        [24.4, 25.6].forEach((zKiosk, kIdx) => {
+            const kioskGroup = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.05, 0.75), blackMetalMat);
+            body.position.y = 1.025;
+            kioskGroup.add(body);
+
+            const kScreen = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.58, 0.86),
+                new THREE.MeshBasicMaterial({ map: createTicketKioskTexture(`0${kIdx + 1}`) })
+            );
+            kScreen.position.set(0.44, 1.38, 0);
+            kScreen.rotation.y = Math.PI / 2;
+            kioskGroup.add(kScreen);
+
+            kioskGroup.position.set(-13.8, 0, zKiosk);
+            lobbyGroup.add(kioskGroup);
+        });
+
+        // Espace Lounge & Confiserie à droite du hall (canapés rouges/noirs + corbeille chromée)
+        [15.0, 18.2, 21.4, 24.4].forEach((zSeat, sIdx) => {
+            const sofaGroup = new THREE.Group();
+            const mat = sIdx % 2 === 0 ? redLeatherMat : blackLeatherMat;
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.45, 2.1), mat);
+            seat.position.y = 0.35;
+            const back = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 2.1), mat);
+            back.position.set(0.42, 0.65, 0);
+            sofaGroup.add(seat, back);
+            sofaGroup.position.set(13.9, 0, zSeat);
+            lobbyGroup.add(sofaGroup);
+        });
+
+        const chromeBin = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.85, 24), chromeMat);
+        chromeBin.position.set(13.6, 0.425, 19.8);
+        const chromeDome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), chromeMat);
+        chromeDome.position.set(13.6, 0.85, 19.8);
+        lobbyGroup.add(chromeBin, chromeDome);
+
+        // Comptoir Confiserie & Machine à Pop-Corn (à droite, Z = 12.2)
+        const snackGroup = new THREE.Group();
+        snackGroup.position.set(12.8, 0, 12.2);
+        const snackCounter = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.12, 3.4), blackMetalMat);
+        snackCounter.position.y = 0.56;
+        const snackTop = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.1, 3.55), redLeatherMat);
+        snackTop.position.y = 1.15;
+        snackGroup.add(snackCounter, snackTop);
+
+        // Machine à pop-corn vitrée illuminée
+        const popcornFrame = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.25, 0.95), redLeatherMat);
+        popcornFrame.position.set(0, 1.82, -0.75);
+        const popcornGlass = new THREE.Mesh(
+            new THREE.BoxGeometry(0.76, 0.95, 0.86),
+            new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.45 })
+        );
+        popcornGlass.position.set(0, 1.82, -0.75);
+        const popcornMound = new THREE.Mesh(
+            new THREE.SphereGeometry(0.34, 16, 12),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        popcornMound.scale.set(1, 0.65, 1);
+        popcornMound.position.set(0, 1.52, -0.75);
+        const popcornLight = new THREE.PointLight(0xf59e0b, 0.9, 5);
+        popcornLight.position.set(-0.3, 1.9, -0.75);
+        snackGroup.add(popcornFrame, popcornGlass, popcornMound, popcornLight);
+
+        // Distributeur de boissons & seaux à pop-corn sur le comptoir
+        const sodaDispenser = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.95, 0.85), chromeMat);
+        sodaDispenser.position.set(0, 1.67, 0.75);
+        const sodaScreen = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.68, 0.55),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        sodaScreen.position.set(-0.39, 1.75, 0.75);
+        sodaScreen.rotation.y = -Math.PI / 2;
+        snackGroup.add(sodaDispenser, sodaScreen);
+        lobbyGroup.add(snackGroup);
+
+        // Potelets chromés avec cordons rouges guidant vers l'entrée des salles
+        [-2.6, 2.6].forEach(xPost => {
+            [13.0, 16.5].forEach(zPost => {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.95, 16), chromeMat);
+                post.position.set(xPost, 0.475, zPost);
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 16), chromeMat);
+                base.position.set(xPost, 0.02, zPost);
+                lobbyGroup.add(post, base);
+            });
+            const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.5, 12), redLeatherMat);
+            rope.rotation.x = Math.PI / 2;
+            rope.position.set(xPost, 0.82, 14.75);
+            lobbyGroup.add(rope);
+        });
+
+        // =========================================================================
+        // 7. GALERIE DES 4 AFFICHES DE FILMS INTERACTIVES DANS LE HALL
+        // =========================================================================
+        const posterInteractables = [];
+        const posterFrames = [];
+        const exitSignTex = createExitSignTexture();
+
+        FILMS.forEach((film, idx) => {
+            const pGroup = new THREE.Group();
+            pGroup.position.set(film.posterX, film.posterY, film.posterZ);
+
+            // Cadre noir satiné rétroéclairé
+            const frameBox = new THREE.Mesh(new THREE.BoxGeometry(3.25, 4.75, 0.18), blackMetalMat);
+            pGroup.add(frameBox);
+
+            // Toile de l'affiche illustrée haute définition
+            const posterTex = createPosterTexture(film);
+            const posterMat = new THREE.MeshBasicMaterial({ map: posterTex });
+            const posterPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.96, 4.44), posterMat);
+            posterPlane.position.z = 0.105;
+            posterPlane.userData = { filmIndex: idx };
+            pGroup.add(posterPlane);
+            posterInteractables.push(posterPlane);
+
+            // Liseré néon de la couleur du film autour du caisson
+            const rimMat = new THREE.MeshBasicMaterial({ color: film.lightColor });
+            const rimTop = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.06, 0.2), rimMat);
+            rimTop.position.set(0, 2.4, 0.02);
+            const rimBot = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.06, 0.2), rimMat);
+            rimBot.position.set(0, -2.4, 0.02);
+            pGroup.add(rimTop, rimBot);
+
+            // Panneau lumineux vert "SALLE →" au-dessus de chaque affiche
+            const exitSign = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.95, 0.46),
+                new THREE.MeshBasicMaterial({ map: exitSignTex })
+            );
+            exitSign.position.set(0, 2.82, 0.08);
+            pGroup.add(exitSign);
+
+            // Spot dédié qui s'intensifie au survol
+            const pLight = new THREE.PointLight(film.lightColor, 0.55, 6.5);
+            pLight.position.set(0, 0.5, 1.6);
+            pGroup.add(pLight);
+
+            lobbyGroup.add(pGroup);
+            posterFrames.push({ group: pGroup, light: pLight });
+        });
+
+        // =========================================================================
+        // 8. PORTES BATTANTES D'ACCÈS AUX SALLES & ENSEIGNE MARQUISE
+        // =========================================================================
+        const doorLeftPivot = new THREE.Group();
+        doorLeftPivot.position.set(-2.15, 0, 10.0);
+        const doorLeftMesh = new THREE.Mesh(new THREE.BoxGeometry(2.12, 4.35, 0.16), redLeatherMat);
+        doorLeftMesh.position.set(1.06, 2.175, 0);
+        const doorLeftWindow = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.4, 0.18), glassMat);
+        doorLeftWindow.position.set(1.45, 2.65, 0);
+        doorLeftPivot.add(doorLeftMesh, doorLeftWindow);
+        lobbyGroup.add(doorLeftPivot);
+
+        const doorRightPivot = new THREE.Group();
+        doorRightPivot.position.set(2.15, 0, 10.0);
+        const doorRightMesh = new THREE.Mesh(new THREE.BoxGeometry(2.12, 4.35, 0.16), redLeatherMat);
+        doorRightMesh.position.set(-1.06, 2.175, 0);
+        const doorRightWindow = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.4, 0.18), glassMat);
+        doorRightWindow.position.set(-1.45, 2.65, 0);
+        doorRightPivot.add(doorRightMesh, doorRightWindow);
+        lobbyGroup.add(doorRightPivot);
+
+        let marqueeSignMat = new THREE.MeshBasicMaterial({
+            map: createNeonSignTexture("HALL D'ACCUEIL • CHOIX DE SALLE", "#ff1e27", "#38bdf8")
+        });
+        const marqueeSign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.12), marqueeSignMat);
+        marqueeSign.position.set(0, 5.25, 10.34);
+        lobbyGroup.add(marqueeSign);
+
+        function updateMarqueeSign(text, c1, c2) {
+            if (marqueeSignMat.map) marqueeSignMat.map.dispose();
+            marqueeSignMat.map = createNeonSignTexture(text, c1, c2);
+            marqueeSignMat.needsUpdate = true;
+        }
+
+        // =========================================================================
+        // 9. SALLE DE PROJECTION : FAUTEUILS, ARCHES LED, RIDEAUX & GRAND ÉCRAN 3D
+        // =========================================================================
+        const theaterGroup = new THREE.Group();
+        scene.add(theaterGroup);
+
+        const theaterWallMat = new THREE.MeshStandardMaterial({
+            map: velvetCurtainTex,
+            color: 0x7f1d1d,
+            roughness: 0.9,
+            metalness: 0.05
+        });
+
+        const theaterFloor = new THREE.Mesh(new THREE.PlaneGeometry(28, 36), carpetMat);
+        theaterFloor.rotation.x = -Math.PI / 2;
+        theaterFloor.position.set(0, 0, -8);
+        theaterGroup.add(theaterFloor);
+
+        const theaterCeiling = new THREE.Mesh(new THREE.BoxGeometry(28, 0.4, 36), redCeilingMat);
+        theaterCeiling.position.set(0, 11.2, -8);
+        theaterGroup.add(theaterCeiling);
+
+        const tWallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.6, 11.2, 36), theaterWallMat);
+        tWallLeft.position.set(-14, 5.6, -8);
+        const tWallRight = new THREE.Mesh(new THREE.BoxGeometry(0.6, 11.2, 36), theaterWallMat);
+        tWallRight.position.set(14, 5.6, -8);
+        const tWallBack = new THREE.Mesh(new THREE.BoxGeometry(28, 11.2, 0.6), theaterWallMat);
+        tWallBack.position.set(0, 5.6, -26);
+        theaterGroup.add(tWallLeft, tWallRight, tWallBack);
+
+        // Arches lumineuses architecturales & balisage d'allée au sol
+        const ceilingArches = [];
+        [-2, -7, -12, -17, -22].forEach((zArch, aIdx) => {
+            const archMat = new THREE.MeshBasicMaterial({
+                color: aIdx % 2 === 0 ? 0xef4444 : 0x2563eb,
+                transparent: true,
+                opacity: 0.92
+            });
+            const topBar = new THREE.Mesh(new THREE.BoxGeometry(27.2, 0.08, 0.08), archMat);
+            topBar.position.set(0, 10.9, zArch);
+            const leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 10.9, 0.08), archMat);
+            leftBar.position.set(-13.6, 5.45, zArch);
+            const rightBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 10.9, 0.08), archMat);
+            rightBar.position.set(13.6, 5.45, zArch);
+            theaterGroup.add(topBar, leftBar, rightBar);
+            ceilingArches.push(topBar);
+        });
+
+        // Balisage LED de l'allée centrale
+        [-2.1, 2.1].forEach(xAisle => {
+            const aisleStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 22), cyanNeonMat);
+            aisleStrip.position.set(xAisle, 0.03, -12);
+            theaterGroup.add(aisleStrip);
+        });
+
+        // Enceintes acoustiques surround sur les murs latéraux de la salle
+        [-13.55, 13.55].forEach((xSpk, sideIdx) => {
+            [-8, -14, -20].forEach(zSpk => {
+                const speaker = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.95, 0.58), blackMetalMat);
+                speaker.position.set(xSpk, 6.2, zSpk);
+                speaker.rotation.y = sideIdx === 0 ? -0.22 : 0.22;
+                speaker.rotation.z = sideIdx === 0 ? -0.18 : 0.18;
+                const spkLed = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.18), redNeonMat);
+                spkLed.position.set(sideIdx === 0 ? 0.2 : -0.2, -0.38, 0);
+                speaker.add(spkLed);
+                theaterGroup.add(speaker);
+            });
+        });
+
+        // Rangées de fauteuils de cinéma en velours rouge + accoudoirs & marqueurs de rangée lumineux
+        const rowLetters = ['A', 'B', 'C', 'D', 'E'];
+        for (let row = 0; row < 5; row++) {
+            const zRow = -9.5 - row * 2.35;
+            const yOffset = row * 0.06;
+
+            // Balise lumineuse de numéro de rangée au sol près de l'allée
+            [-2.45, 2.45].forEach(xBadge => {
+                const markerBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.28), blackMetalMat);
+                markerBox.position.set(xBadge, yOffset + 0.11, zRow);
+                const markerGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.12), redNeonMat);
+                markerGlow.position.set(xBadge < 0 ? 0.145 : -0.145, 0.02, 0);
+                markerGlow.rotation.y = xBadge < 0 ? Math.PI / 2 : -Math.PI / 2;
+                markerBox.add(markerGlow);
+                theaterGroup.add(markerBox);
+            });
+
+            [-10.5, -8.5, -6.5, -4.5, 4.5, 6.5, 8.5, 10.5].forEach(xSeat => {
+                const seatGroup = new THREE.Group();
+                const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.25, 1.1), redLeatherMat);
+                cushion.position.y = 0.42;
+                const backrest = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.85, 0.24), redLeatherMat);
+                backrest.position.set(0, 0.72, 0.42);
+                backrest.rotation.x = -0.14;
+                const armrestL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.92), blackMetalMat);
+                armrestL.position.set(-0.68, 0.64, 0.05);
+                const armrestR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.92), blackMetalMat);
+                armrestR.position.set(0.68, 0.64, 0.05);
+                seatGroup.add(cushion, backrest, armrestL, armrestR);
+                seatGroup.position.set(xSeat, yOffset, zRow);
+                theaterGroup.add(seatGroup);
+            });
+        }
+
+        // Hublot lumineux de la cabine de projection en haut du mur arrière de la salle
+        const boothFrame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.95, 0.2), blackMetalMat);
+        boothFrame.position.set(0, 8.4, 9.55);
+        const boothLens = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.28, 0.25, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfef3c7 })
+        );
+        boothLens.rotation.x = Math.PI / 2;
+        boothLens.position.set(0, 8.4, 9.42);
+        theaterGroup.add(boothFrame, boothLens);
+
+        // =========================================================================
+        // 10. GRAND ÉCRAN DE CINÉMA INTERACTIF (2048x1152) & RIDEAUX DE SCÈNE
+        // =========================================================================
+        const screenCanvas = document.createElement('canvas');
+        screenCanvas.width = 2048;
+        screenCanvas.height = 1152;
+        const sCtx = screenCanvas.getContext('2d');
+        const screenTexture = new THREE.CanvasTexture(screenCanvas);
+        screenTexture.minFilter = THREE.LinearFilter;
+        screenTexture.magFilter = THREE.LinearFilter;
+
+        // Écran géant placé en hauteur (Y = 5.1, Z = -25.2) pour une visibilité à 100 %
+        const cinemaScreenMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(14.2, 7.98),
+            new THREE.MeshBasicMaterial({ map: screenTexture })
+        );
+        cinemaScreenMesh.position.set(0, 5.1, -25.2);
+        theaterGroup.add(cinemaScreenMesh);
+
+        // Cadre Proscenium noir et liseré lumineux supérieur
+        const screenFrameBack = new THREE.Mesh(new THREE.BoxGeometry(14.8, 8.5, 0.3), blackMetalMat);
+        screenFrameBack.position.set(0, 5.1, -25.4);
+        theaterGroup.add(screenFrameBack);
+
+        const frameNeonTop = new THREE.Mesh(
+            new THREE.BoxGeometry(14.8, 0.08, 0.1),
+            new THREE.MeshBasicMaterial({ color: 0xef4444 })
+        );
+        frameNeonTop.position.set(0, 9.38, -25.2);
+        theaterGroup.add(frameNeonTop);
+
+        // Rideaux de scène en velours rouge qui coulissent complètement hors de l'écran
+        const curtainMat = new THREE.MeshStandardMaterial({
+            color: 0x7f1d1d,
+            roughness: 0.75,
+            metalness: 0.08
+        });
+
+        const curtainLeft = new THREE.Mesh(new THREE.BoxGeometry(7.6, 8.8, 0.35), curtainMat);
+        curtainLeft.position.set(-6.3, 5.1, -24.85);
+        const curtainRight = new THREE.Mesh(new THREE.BoxGeometry(7.6, 8.8, 0.35), curtainMat);
+        curtainRight.position.set(6.3, 5.1, -24.85);
+        const valanceTop = new THREE.Mesh(new THREE.BoxGeometry(17.5, 1.1, 0.45), curtainMat);
+        valanceTop.position.set(0, 9.8, -24.75);
+        theaterGroup.add(curtainLeft, curtainRight, valanceTop);
+
+        // Faisceau lumineux du projecteur vers l'écran
+        const beamMat = new THREE.MeshBasicMaterial({
+            color: 0xf87171,
+            transparent: true,
+            opacity: 0.035,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        });
+        const projectorBeam = new THREE.Mesh(new THREE.ConeGeometry(7.6, 26, 32, 1, true), beamMat);
+        projectorBeam.rotation.x = Math.PI / 2;
+        projectorBeam.position.set(0, 6.2, -12.2);
+        theaterGroup.add(projectorBeam);
+
+        // =========================================================================
+        // 11. ÉCLAIRAGES DE SCÈNE & FONCTION DE RENDU ÉDITORIAL SUR L'ÉCRAN 3D
+        // =========================================================================
+        const ambientLight = new THREE.AmbientLight(0xffe4e6, 0.42);
+        scene.add(ambientLight);
+
+        const lobbyRedLight1 = new THREE.PointLight(0xdc2626, 1.55, 28);
+        lobbyRedLight1.position.set(0, 6.6, 21);
+        scene.add(lobbyRedLight1);
+
+        const lobbyRedLight2 = new THREE.PointLight(0x1d4ed8, 1.15, 24);
+        lobbyRedLight2.position.set(-8, 5.8, 16);
+        scene.add(lobbyRedLight2);
+
+        // Lumières rouges d'ambiance légères dans le hall (côté lounge & entrée)
+        const lobbyAmbientRedRight = new THREE.PointLight(0xef4444, 0.85, 22);
+        lobbyAmbientRedRight.position.set(11.5, 4.8, 19.5);
+        scene.add(lobbyAmbientRedRight);
+
+        const lobbyAmbientRedEntrance = new THREE.PointLight(0xdc2626, 0.75, 20);
+        lobbyAmbientRedEntrance.position.set(0, 5.2, 26.5);
+        scene.add(lobbyAmbientRedEntrance);
+
+        // Appliques murales rouges légères dans la salle de projection
+        const theaterRedAccentLeft = new THREE.PointLight(0xdc2626, 0.65, 24);
+        theaterRedAccentLeft.position.set(-12.2, 6.2, -14);
+        scene.add(theaterRedAccentLeft);
+
+        const theaterRedAccentRight = new THREE.PointLight(0xdc2626, 0.65, 24);
+        theaterRedAccentRight.position.set(12.2, 6.2, -14);
+        scene.add(theaterRedAccentRight);
+
+        const theaterHouseLight = new THREE.PointLight(0x1e3a8a, 0.82, 32);
+        theaterHouseLight.position.set(0, 9.5, -12);
+        scene.add(theaterHouseLight);
+
+        const screenGlowLight = new THREE.PointLight(0xdc2626, 1.05, 24);
+        screenGlowLight.position.set(0, 5.1, -21.5);
+        scene.add(screenGlowLight);
+
+        let activeScreenButtons = [];
+
+        function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+            const words = text.split(' ');
+            let line = '';
+            let currentY = y;
+
+            for (let n = 0; n < words.length; n++) {
+                const testLine = line + words[n] + ' ';
+                const metrics = ctx.measureText(testLine);
+                if (metrics.width > maxWidth && n > 0) {
+                    ctx.fillText(line.trim(), x, currentY);
+                    line = words[n] + ' ';
+                    currentY += lineHeight;
+                } else {
+                    line = testLine;
+                }
+            }
+            ctx.fillText(line.trim(), x, currentY);
+            return currentY + lineHeight;
+        }
+
+        // Utilitaire pour dessiner un rectangle aux coins arrondis sur le canvas de l'écran
+        function drawRoundedRect(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        // Utilitaire pour afficher des pilules/badges de technologies sur l'écran
+        function drawTechPills(ctx, tags, startX, startY, maxWidth, bgColor, textColor, borderColor) {
+            let cx = startX;
+            let cy = startY;
+            const pillH = 32;
+            const gap = 10;
+            ctx.font = "700 16px Inter, sans-serif";
+
+            tags.forEach(tag => {
+                const textW = ctx.measureText(tag).width;
+                const pillW = textW + 24;
+                if (cx + pillW > startX + maxWidth) {
+                    cx = startX;
+                    cy += pillH + 8;
+                }
+                drawRoundedRect(ctx, cx, cy, pillW, pillH, 6);
+                ctx.fillStyle = bgColor;
+                ctx.fill();
+                if (borderColor) {
+                    ctx.strokeStyle = borderColor;
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                }
+                ctx.fillStyle = textColor;
+                ctx.textAlign = "left";
+                ctx.fillText(tag, cx + 12, cy + 21);
+                cx += pillW + gap;
+            });
+            return cy + pillH + 10;
+        }
+
+        // Illustrations scéniques dédiées à chaque salle projetées sur l'écran
+        function drawScreenSceneIllustration(ctx, filmIndex, x, y, w, h) {
+            ctx.save();
+            drawRoundedRect(ctx, x, y, w, h, 14);
+            ctx.clip();
+
+            if (filmIndex === 0) {
+                // SALLE 01 (Twin Peaks) : Dossier d'identité, chronologie & passeport cinéphile/voyages
+                const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+                grad.addColorStop(0, "#450a11");
+                grad.addColorStop(1, "#1c0407");
+                ctx.fillStyle = grad;
+                ctx.fillRect(x, y, w, h);
+
+                // Rideaux plissés subtils en fond
+                for (let i = 0; i < 14; i++) {
+                    ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.22)";
+                    ctx.fillRect(x + i * (w / 14), y, w / 14, h);
+                }
+
+                // Médaillon monogramme "CS" façon sceau Twin Peaks
+                const cx = x + 115;
+                const cy = y + h / 2;
+                ctx.strokeStyle = "#fbbf24";
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 68, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = "#065f46";
+                ctx.beginPath();
+                ctx.arc(cx, cy, 58, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = "#fef3c7";
+                ctx.font = "900 42px Cinzel, serif";
+                ctx.textAlign = "center";
+                ctx.fillText("CS", cx, cy + 14);
+
+                // Fiche signalétique & compteurs clés
+                ctx.textAlign = "left";
+                ctx.fillStyle = "#fbbf24";
+                ctx.font = "800 17px Inter, sans-serif";
+                ctx.fillText("DOSSIER D'AGENT • IUT D'ORLÉANS", x + 215, y + 48);
+
+                ctx.fillStyle = "#fef3c7";
+                ctx.font = "900 32px Cinzel, serif";
+                ctx.fillText("CLÉMENT SCHMIT • 20 ANS", x + 215, y + 88);
+
+                ctx.fillStyle = "#fda4af";
+                ctx.font = "600 19px Inter, sans-serif";
+                ctx.fillText("Orléans (45) • Permis B (Véhiculé) • Anglais B2", x + 215, y + 122);
+
+                // Frise chronologique visuelle Bac -> BUT
+                const lineY = y + 168;
+                ctx.strokeStyle = "#fbbf24";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(x + 225, lineY);
+                ctx.lineTo(x + w - 65, lineY);
+                ctx.stroke();
+
+                [
+                    { px: x + 225, year: "2023–2024", label: "Bac NSI & Maths (Mention)" },
+                    { px: x + 520, year: "2024–2027", label: "BUT 3 Informatique • IUT Orléans" }
+                ].forEach(pt => {
+                    ctx.fillStyle = "#fbbf24";
+                    ctx.beginPath();
+                    ctx.arc(pt.px, lineY, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = "#fef3c7";
+                    ctx.font = "700 15px Inter, sans-serif";
+                    ctx.fillText(`${pt.year} : ${pt.label}`, pt.px + 16, lineY + 5);
+                });
+            } else if (filmIndex === 1) {
+                // SALLE 02 (Lost Highway / EDF) : Architecture de campagne Phishing & Réseau Haute Tension
+                const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+                grad.addColorStop(0, "#0f172a");
+                grad.addColorStop(1, "#1e1b18");
+                ctx.fillStyle = grad;
+                ctx.fillRect(x, y, w, h);
+
+                // Grille radar / cybersécurité en arrière-plan
+                ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
+                ctx.lineWidth = 1;
+                for (let gx = x; gx < x + w; gx += 32) {
+                    ctx.beginPath();
+                    ctx.moveTo(gx, y);
+                    ctx.lineTo(gx, y + h);
+                    ctx.stroke();
+                }
+
+                // Schéma visuel du flux de l'application EDF
+                ctx.fillStyle = "#f59e0b";
+                ctx.font = "800 17px Inter, sans-serif";
+                ctx.textAlign = "left";
+                ctx.fillText("ARCHITECTURE RÉALISÉE CHEZ EDF (STAGE 2 MOIS • 04/2026)", x + 32, y + 40);
+
+                const nodes = [
+                    { nx: x + 40, label: "CAMPAGNE", sub: "Scénarios Phishing", color: "#f59e0b" },
+                    { nx: x + 335, label: "APPLICATION PHP", sub: "Refonte & Suivi", color: "#38bdf8" },
+                    { nx: x + 630, label: "BASE DE DONNÉES", sub: "SQL & Statistiques", color: "#34d399" }
+                ];
+
+                nodes.forEach((nd, idx) => {
+                    drawRoundedRect(ctx, nd.nx, y + 66, 245, 108, 10);
+                    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+                    ctx.fill();
+                    ctx.strokeStyle = nd.color;
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+
+                    ctx.fillStyle = nd.color;
+                    ctx.font = "800 18px Inter, sans-serif";
+                    ctx.fillText(nd.label, nd.nx + 18, y + 106);
+
+                    ctx.fillStyle = "#e2e8f0";
+                    ctx.font = "500 16px Inter, sans-serif";
+                    ctx.fillText(nd.sub, nd.nx + 18, y + 138);
+
+                    if (idx < nodes.length - 1) {
+                        ctx.strokeStyle = "#fbbf24";
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.moveTo(nd.nx + 252, y + 120);
+                        ctx.lineTo(nd.nx + 288, y + 120);
+                        ctx.stroke();
+                        ctx.fillStyle = "#fbbf24";
+                        ctx.beginPath();
+                        ctx.moveTo(nd.nx + 294, y + 120);
+                        ctx.lineTo(nd.nx + 282, y + 113);
+                        ctx.lineTo(nd.nx + 282, y + 127);
+                        ctx.fill();
+                    }
+                });
+            } else if (filmIndex === 2) {
+                // SALLE 03 (Club Silencio) : Diptyque illustré des 2 productions universitaires (Escrime & Librairie)
+                ctx.fillStyle = "#291509";
+                ctx.fillRect(x, y, w, h);
+
+                const halfW = (w - 56) / 2;
+
+                // Carte gauche : Club d'Escrime (Web Flask)
+                drawRoundedRect(ctx, x + 20, y + 20, halfW, h - 40, 10);
+                ctx.fillStyle = "#3f1d0b";
+                ctx.fill();
+                ctx.strokeStyle = "#f59e0b";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Illustration lames d'escrime croisées
+                ctx.strokeStyle = "#fde68a";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(x + 48, y + 135);
+                ctx.lineTo(x + 118, y + 65);
+                ctx.moveTo(x + 118, y + 135);
+                ctx.lineTo(x + 48, y + 65);
+                ctx.stroke();
+
+                ctx.fillStyle = "#fbbf24";
+                ctx.font = "800 15px Inter, sans-serif";
+                ctx.textAlign = "left";
+                ctx.fillText("ACTE I • WEB APP (ÉQUIPE DE 4)", x + 140, y + 62);
+                ctx.fillStyle = "#fef3c7";
+                ctx.font = "900 23px Cinzel, serif";
+                ctx.fillText("CLUB D'ESCRIME", x + 140, y + 96);
+                ctx.fillStyle = "#fed7aa";
+                ctx.font = "500 16px Inter, sans-serif";
+                ctx.fillText("Python • Flask • SQL • HTML/CSS", x + 140, y + 128);
+
+                // Carte droite : Librairie (Desktop JavaFX)
+                const rx = x + 36 + halfW;
+                drawRoundedRect(ctx, rx, y + 20, halfW, h - 40, 10);
+                ctx.fillStyle = "#3b0d11";
+                ctx.fill();
+                ctx.strokeStyle = "#f87171";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Illustration livre ouvert / rayonnage
+                ctx.strokeStyle = "#fecaca";
+                ctx.lineWidth = 3;
+                ctx.strokeRect(rx + 28, y + 66, 32, 66);
+                ctx.strokeRect(rx + 60, y + 66, 32, 66);
+
+                ctx.fillStyle = "#fca5a5";
+                ctx.font = "800 15px Inter, sans-serif";
+                ctx.fillText("ACTE II • DESKTOP (ÉQUIPE DE 4)", rx + 112, y + 62);
+                ctx.fillStyle = "#fef3c7";
+                ctx.font = "900 23px Cinzel, serif";
+                ctx.fillText("GESTION LIBRAIRIE", rx + 112, y + 96);
+                ctx.fillStyle = "#fecaca";
+                ctx.font = "500 16px Inter, sans-serif";
+                ctx.fillText("Java (POO) • JavaFX • Base SQL", rx + 112, y + 128);
+            } else {
+                // SALLE 04 (Eraserhead & La Clé Bleue) : Jauges visuelles des compétences techniques
+                ctx.fillStyle = "#081220";
+                ctx.fillRect(x, y, w, h);
+
+                ctx.fillStyle = "#38bdf8";
+                ctx.font = "800 17px Inter, sans-serif";
+                ctx.textAlign = "left";
+                ctx.fillText("INDICES DE MAÎTRISE TECHNIQUE & CONCEPTION", x + 28, y + 38);
+
+                const skills = [
+                    { name: "Java / JavaFX (POO)", pct: 0.90, col: "#38bdf8" },
+                    { name: "Python / Flask", pct: 0.88, col: "#fbbf24" },
+                    { name: "SQL (Oracle, MariaDB)", pct: 0.92, col: "#34d399" },
+                    { name: "PHP / HTML5 / CSS3", pct: 0.86, col: "#f87171" },
+                    { name: "UML / MVC / Git & Gitea", pct: 0.90, col: "#a78bfa" }
+                ];
+
+                skills.forEach((sk, idx) => {
+                    const col = idx < 3 ? 0 : 1;
+                    const row = idx < 3 ? idx : idx - 3;
+                    const bx = x + 28 + col * 445;
+                    const by = y + 62 + row * 44;
+
+                    ctx.fillStyle = "#e0f2fe";
+                    ctx.font = "600 16px Inter, sans-serif";
+                    ctx.fillText(sk.name, bx, by + 16);
+
+                    // Barre de fond
+                    drawRoundedRect(ctx, bx + 205, by + 4, 210, 14, 7);
+                    ctx.fillStyle = "#1e293b";
+                    ctx.fill();
+
+                    // Barre de progression
+                    drawRoundedRect(ctx, bx + 205, by + 4, 210 * sk.pct, 14, 7);
+                    ctx.fillStyle = sk.col;
+                    ctx.fill();
+                });
+            }
+
+            ctx.restore();
+        }
+
+        function renderFilmOnCinemaScreen(filmIndex) {
+            const film = FILMS[filmIndex];
+            activeScreenButtons = [];
+
+            // Palettes et codes visuels inspirés de la filmographie de David Lynch
+            const genreThemes = [
+                {
+                    genreLabel: "INSPIRATION : TWIN PEAKS • LA CHAMBRE ROUGE",
+                    bg: "#f5efe6",
+                    cardBg: "#ede4d5",
+                    border: "#7f1d1d",
+                    headerText: "#065f46",
+                    titleColor: "#1c0508",
+                    accentColor: "#991b1b",
+                    secondaryColor: "#065f46",
+                    bodyText: "#271316",
+                    mutedText: "#57393d",
+                    divider: "#b91c1c",
+                    tabBg: "#e8dfd1",
+                    tabActiveBg: "#7f1d1d",
+                    tabActiveText: "#fef3c7",
+                    tabText: "#271316",
+                    btnBg: "#065f46",
+                    btnText: "#fef3c7",
+                    pillBg: "#7f1d1d",
+                    pillText: "#fef3c7",
+                    tags: [
+                        ["Permis B Véhiculé", "Orléans (45)", "Stage 3ème année"],
+                        ["IUT d'Orléans", "NSI & Maths", "Mention au Bac"],
+                        ["Anglais B2", "Science-Fiction & Thriller", "Japon • USA • Australie"]
+                    ]
+                },
+                {
+                    genreLabel: "INSPIRATION : LOST HIGHWAY • DOSSIER NOCTURNE",
+                    bg: "#0e1015",
+                    cardBg: "#151923",
+                    border: "#f59e0b",
+                    headerText: "#fbbf24",
+                    titleColor: "#fef3c7",
+                    accentColor: "#f59e0b",
+                    secondaryColor: "#38bdf8",
+                    bodyText: "#e5e7eb",
+                    mutedText: "#9ca3af",
+                    divider: "#374151",
+                    tabBg: "#181b24",
+                    tabActiveBg: "#f59e0b",
+                    tabActiveText: "#090a0f",
+                    tabText: "#d1d5db",
+                    btnBg: "#1d4ed8",
+                    btnText: "#ffffff",
+                    pillBg: "#1e293b",
+                    pillText: "#fbbf24",
+                    tags: [
+                        ["PHP", "SQL", "HTML/CSS", "Gitea", "Autonomie"],
+                        ["CDD 06/2026", "Logistique", "Travail d'équipe"],
+                        ["Cybersécurité", "Sensibilisation", "Cycle Complet"]
+                    ]
+                },
+                {
+                    genreLabel: "INSPIRATION : CLUB SILENCIO • ARCHIVES SCÉNIQUES",
+                    bg: "#efe6d8",
+                    cardBg: "#e5d7c1",
+                    border: "#78350f",
+                    headerText: "#7f1d1d",
+                    titleColor: "#291509",
+                    accentColor: "#991b1b",
+                    secondaryColor: "#92400e",
+                    bodyText: "#2b1b12",
+                    mutedText: "#5c4334",
+                    divider: "#92400e",
+                    tabBg: "#e3d4be",
+                    tabActiveBg: "#7f1d1d",
+                    tabActiveText: "#fef3c7",
+                    tabText: "#291509",
+                    btnBg: "#78350f",
+                    btnText: "#fef3c7",
+                    pillBg: "#7f1d1d",
+                    pillText: "#fef3c7",
+                    tags: [
+                        ["Python", "Flask", "SQL", "HTML5 / CSS3", "Équipe de 4"],
+                        ["Java POO", "JavaFX", "SQL", "Desktop App", "Équipe de 4"]
+                    ]
+                },
+                {
+                    genreLabel: "INSPIRATION : ERASERHEAD & LA CLÉ BLEUE • MÉCANIQUE",
+                    bg: "#0b111a",
+                    cardBg: "#111b29",
+                    border: "#38bdf8",
+                    headerText: "#7dd3fc",
+                    titleColor: "#f0f9ff",
+                    accentColor: "#38bdf8",
+                    secondaryColor: "#fbbf24",
+                    bodyText: "#e0f2fe",
+                    mutedText: "#93c5fd",
+                    divider: "#1e3a5f",
+                    tabBg: "#131d2b",
+                    tabActiveBg: "#0284c7",
+                    tabActiveText: "#ffffff",
+                    tabText: "#bae6fd",
+                    btnBg: "#d97706",
+                    btnText: "#090d16",
+                    pillBg: "#0f2942",
+                    pillText: "#7dd3fc",
+                    tags: [
+                        ["Java / JavaFX", "Python / Flask", "PHP", "Oracle & MariaDB"],
+                        ["Modélisation UML", "Architecture MVC", "Git / GitHub / Gitea", "Bash"],
+                        ["06 13 21 37 71", "Orléans 45100", "Disponible Stage"]
+                    ]
+                }
+            ];
+
+            const theme = genreThemes[filmIndex];
+
+            // Fond principal
+            sCtx.fillStyle = theme.bg;
+            sCtx.fillRect(0, 0, 2048, 1152);
+
+            // Cadre principal de projection
+            sCtx.strokeStyle = theme.border;
+            sCtx.lineWidth = 4;
+            sCtx.strokeRect(48, 44, 1952, 1064);
+
+            // En-tête de salle & genre cinématographique
+            sCtx.fillStyle = theme.headerText;
+            sCtx.font = "800 22px Inter, sans-serif";
+            sCtx.textAlign = "left";
+            sCtx.fillText(film.hall, 88, 96);
+
+            sCtx.fillStyle = theme.mutedText;
+            sCtx.textAlign = "right";
+            sCtx.fillText("CLÉMENT SCHMIT — PORTFOLIO CINÉMA", 1960, 96);
+
+            sCtx.strokeStyle = theme.divider;
+            sCtx.lineWidth = 2;
+            sCtx.beginPath();
+            sCtx.moveTo(88, 118);
+            sCtx.lineTo(1960, 118);
+            sCtx.stroke();
+
+            // Onglets de changement de salle directement cliquables sur l'écran 3D
+            const tabWidth = 340;
+            const tabStartX = 88;
+            const tabY = 136;
+            const tabH = 46;
+
+            FILMS.forEach((f, idx) => {
+                const tx = tabStartX + idx * (tabWidth + 18);
+                const isSelected = idx === filmIndex;
+
+                drawRoundedRect(sCtx, tx, tabY, tabWidth, tabH, 8);
+                sCtx.fillStyle = isSelected ? theme.tabActiveBg : theme.tabBg;
+                sCtx.fill();
+
+                sCtx.strokeStyle = isSelected ? theme.tabActiveBg : theme.divider;
+                sCtx.lineWidth = 1.5;
+                sCtx.stroke();
+
+                sCtx.fillStyle = isSelected ? theme.tabActiveText : theme.tabText;
+                sCtx.font = isSelected ? "700 19px Inter, sans-serif" : "500 19px Inter, sans-serif";
+                sCtx.textAlign = "center";
+                sCtx.fillText(`${f.hall} — ${f.title}`, tx + tabWidth / 2, tabY + 30);
+
+                activeScreenButtons.push({
+                    x: tx,
+                    y: tabY,
+                    w: tabWidth,
+                    h: tabH,
+                    action: "selectFilm",
+                    filmIndex: idx
+                });
+            });
+
+            // Bouton "Retour au Hall" intégré en haut à droite de l'écran
+            const backBtnX = 1690;
+            const backBtnW = 270;
+            drawRoundedRect(sCtx, backBtnX, tabY, backBtnW, tabH, 8);
+            sCtx.fillStyle = theme.btnBg;
+            sCtx.fill();
+            sCtx.fillStyle = theme.btnText;
+            sCtx.font = "700 18px Inter, sans-serif";
+            sCtx.textAlign = "center";
+            sCtx.fillText("← RETOUR AU HALL", backBtnX + backBtnW / 2, tabY + 30);
+            activeScreenButtons.push({
+                x: backBtnX,
+                y: tabY,
+                w: backBtnW,
+                h: tabH,
+                action: "returnLobby"
+            });
+
+            // Bandeau supérieur : Titre à gauche + Panneau d'illustration scénique à droite
+            sCtx.textAlign = "left";
+            sCtx.fillStyle = theme.titleColor;
+            sCtx.font = "900 54px Cinzel, serif";
+            sCtx.fillText(film.title, 88, 256);
+
+            sCtx.fillStyle = theme.accentColor;
+            sCtx.fillRect(88, 272, 130, 5);
+
+            sCtx.fillStyle = theme.secondaryColor;
+            sCtx.font = "700 22px Inter, sans-serif";
+            wrapCanvasText(sCtx, film.subtitle, 88, 312, 860, 30);
+
+            sCtx.fillStyle = theme.mutedText;
+            sCtx.font = "italic 20px Inter, sans-serif";
+            wrapCanvasText(sCtx, `« ${film.synopsis} »`, 88, 366, 860, 28);
+
+            // Panneau illustré vivant à droite du titre
+            drawScreenSceneIllustration(sCtx, filmIndex, 990, 204, 970, 206);
+
+            // Cartes illustrées pour chaque séquence / projet / expérience
+            const colCount = film.sections.length;
+            const colGap = 32;
+            const totalW = 1960 - 88;
+            const colW = (totalW - colGap * (colCount - 1)) / colCount;
+            const cardsTopY = 434;
+            const cardsHeight = film.isContactFilm ? 468 : 570;
+
+            film.sections.forEach((sec, sIdx) => {
+                const cx = 88 + sIdx * (colW + colGap);
+
+                // Carte de fond avec bordure nette
+                drawRoundedRect(sCtx, cx, cardsTopY, colW, cardsHeight, 14);
+                sCtx.fillStyle = theme.cardBg;
+                sCtx.fill();
+                sCtx.strokeStyle = theme.divider;
+                sCtx.lineWidth = 2;
+                sCtx.stroke();
+
+                // Bandeau supérieur coloré sur la carte
+                drawRoundedRect(sCtx, cx, cardsTopY, colW, 10, 4);
+                sCtx.fillStyle = sIdx % 2 === 0 ? theme.accentColor : theme.secondaryColor;
+                sCtx.fill();
+
+                let cy = cardsTopY + 42;
+                const padX = cx + 26;
+                const innerW = colW - 52;
+
+                const actLabels = [
+                    `CHAPITRE 0${sIdx + 1}`,
+                    `DOSSIER 0${sIdx + 1}`,
+                    `PRODUCTION 0${sIdx + 1}`,
+                    `COMPÉTENCES 0${sIdx + 1}`
+                ];
+
+                sCtx.fillStyle = theme.accentColor;
+                sCtx.font = "800 16px Inter, sans-serif";
+                sCtx.textAlign = "left";
+                sCtx.fillText(actLabels[filmIndex], padX, cy);
+                cy += 32;
+
+                sCtx.fillStyle = theme.titleColor;
+                sCtx.font = "700 23px Cinzel, serif";
+                cy = wrapCanvasText(sCtx, sec.heading, padX, cy, innerW, 30);
+                cy += 10;
+
+                // Pilules/badges de technologies ou points clés de la carte
+                if (theme.tags && theme.tags[sIdx]) {
+                    cy = drawTechPills(
+                        sCtx,
+                        theme.tags[sIdx],
+                        padX,
+                        cy,
+                        innerW,
+                        theme.pillBg,
+                        theme.pillText,
+                        theme.border
+                    );
+                    cy += 8;
+                }
+
+                // Liste détaillée des réalisations
+                sec.items.forEach(item => {
+                    sCtx.fillStyle = theme.accentColor;
+                    sCtx.font = "800 20px Inter, sans-serif";
+                    sCtx.fillText(filmIndex === 3 ? "▸" : filmIndex === 2 ? "✦" : "◆", padX, cy);
+
+                    sCtx.fillStyle = theme.bodyText;
+                    sCtx.font = "400 20px Inter, sans-serif";
+                    cy = wrapCanvasText(sCtx, item, padX + 26, cy, innerW - 26, 28);
+                    cy += 10;
+                });
+            });
+
+            // Bouton interactif de copie de l'e-mail sur la Salle 04 (Arsenal & Contact)
+            if (film.isContactFilm) {
+                const copyBtnX = 88;
+                const copyBtnY = 924;
+                const copyBtnW = 1872;
+                const copyBtnH = 66;
+
+                drawRoundedRect(sCtx, copyBtnX, copyBtnY, copyBtnW, copyBtnH, 12);
+                sCtx.fillStyle = theme.accentColor;
+                sCtx.fill();
+
+                sCtx.fillStyle = "#09111e";
+                sCtx.font = "800 24px Inter, sans-serif";
+                sCtx.textAlign = "center";
+                sCtx.fillText("✉  CLIQUEZ ICI POUR COPIER L’ADRESSE E-MAIL : CLEMENT.SCHMIT41@GMAIL.COM  •  TÉL : 06 13 21 37 71", copyBtnX + copyBtnW / 2, copyBtnY + 41);
+
+                activeScreenButtons.push({
+                    x: copyBtnX,
+                    y: copyBtnY,
+                    w: copyBtnW,
+                    h: copyBtnH,
+                    action: "copyEmail"
+                });
+            }
+
+            // Pied de page programme de salle
+            sCtx.strokeStyle = theme.divider;
+            sCtx.lineWidth = 1.5;
+            sCtx.beginPath();
+            sCtx.moveTo(88, 1026);
+            sCtx.lineTo(1960, 1026);
+            sCtx.stroke();
+
+            sCtx.fillStyle = theme.mutedText;
+            sCtx.font = "500 19px Inter, sans-serif";
+            sCtx.textAlign = "left";
+            sCtx.fillText("Astuce : Cliquez directement sur les onglets de l’écran ou sur la barre du bas pour changer de salle.", 88, 1070);
+
+            sCtx.textAlign = "right";
+            sCtx.fillText(`BOBINE 0${filmIndex + 1} / 04  •  PROJECTION 35MM / 4K`, 1960, 1070);
+
+            screenTexture.needsUpdate = true;
+        }
+
+        renderFilmOnCinemaScreen(0);
+
+        // =========================================================================
+        // 12. GESTION DES ÉTATS, TRANSITIONS DE SALLES & INTERACTIONS
+        // =========================================================================
+        let appState = 'lobby'; // 'lobby' | 'entering' | 'theater' | 'leaving' | 'switching'
+        let activeFilmIndex = 0;
+        let pendingFilmIndex = 0;
+        let hoveredPosterIndex = -1;
+
+        let doorOpenProgress = 0;
+        let curtainOpenProgress = 0;
+        let switchPhase = 0; // 0: fermeture rideaux + retour hall, 1: présentation nouvelle affiche, 2: entrée nouvelle salle
+
+        const btnBackLobby = document.getElementById('btn-back-lobby');
+        const locationSubtitle = document.getElementById('location-subtitle');
+        const statusDot = document.getElementById('status-dot');
+        const hoverCard = document.getElementById('lobby-hover-card');
+        const hoverHall = document.getElementById('hover-hall');
+        const hoverTitle = document.getElementById('hover-title');
+        const hoverDesc = document.getElementById('hover-desc');
+        const navButtons = document.querySelectorAll('.film-nav-btn');
+        const toastMsg = document.getElementById('toast-msg');
+        const toastText = document.getElementById('toast-text');
+
+        function showToast(message) {
+            toastText.textContent = message;
+            toastMsg.classList.remove('opacity-0', '-translate-y-2');
+            toastMsg.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                toastMsg.classList.remove('opacity-100', 'translate-y-0');
+                toastMsg.classList.add('opacity-0', '-translate-y-2');
+            }, 2600);
+        }
+
+        function copyEmailToClipboard() {
+            const tempInput = document.createElement('input');
+            tempInput.value = 'clement.schmit41@gmail.com';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast('Adresse e-mail copiée : clement.schmit41@gmail.com');
+            } catch (err) {
+                showToast('E-mail : clement.schmit41@gmail.com');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        function updateNavHighlight(idx, inTheater) {
+            navButtons.forEach((btn, bIdx) => {
+                if (inTheater && bIdx === idx) {
+                    btn.classList.add('bg-white/15', 'border-white/40', 'text-white');
+                } else {
+                    btn.classList.remove('bg-white/15', 'border-white/40', 'text-white');
+                }
+            });
+        }
+
+        function applyFilmAtmosphere(film) {
+            screenGlowLight.color.setHex(film.lightColor);
+            beamMat.color.setHex(film.beamColor);
+            frameNeonTop.material.color.setHex(film.lightColor);
+            ceilingArches.forEach((arch, idx) => {
+                if (idx % 2 === 0) arch.material.color.setHex(film.lightColor);
+            });
+        }
+
+        function selectFilm(index) {
+            if (index < 0 || index >= FILMS.length) return;
+            const film = FILMS[index];
+            hoverCard.classList.add('opacity-0', 'translate-y-2');
+
+            if (appState === 'lobby') {
+                activeFilmIndex = index;
+                pendingFilmIndex = index;
+                applyFilmAtmosphere(film);
+                renderFilmOnCinemaScreen(index);
+                updateMarqueeSign(`${film.hall} • ${film.title}`, film.accentHex, film.secondaryHex);
+
+                appState = 'entering';
+                locationSubtitle.textContent = `Entrée en ${film.hall} — ${film.title}`;
+                statusDot.style.backgroundColor = film.accentHex;
+                btnBackLobby.classList.remove('hidden');
+                updateNavHighlight(index, true);
+            } else if (appState === 'theater' && index !== activeFilmIndex) {
+                // Véritable transition de changement de salle : sortie vers le hall devant la nouvelle affiche puis entrée
+                pendingFilmIndex = index;
+                appState = 'switching';
+                switchPhase = 0;
+                locationSubtitle.textContent = `Changement de salle → ${film.hall}`;
+                statusDot.style.backgroundColor = film.accentHex;
+                updateNavHighlight(index, true);
+            }
+        }
+
+        function returnToLobby() {
+            if (appState === 'lobby') return;
+            appState = 'leaving';
+            locationSubtitle.textContent = "Hall d'Accueil • Billetterie & Salles";
+            statusDot.style.backgroundColor = '#ef4444';
+            btnBackLobby.classList.add('hidden');
+            updateMarqueeSign("HALL D'ACCUEIL • CHOIX DE SALLE", "#ff1e27", "#38bdf8");
+            updateNavHighlight(-1, false);
+        }
+
+        btnBackLobby.addEventListener('click', returnToLobby);
+        navButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = parseInt(btn.getAttribute('data-film'), 10);
+                selectFilm(idx);
+            });
+        });
+
+        // =========================================================================
+        // 13. RAYCASTING SOURIS & TACTILE (AFFICHES DU HALL + ÉCRAN DE CINÉMA 3D)
+        // =========================================================================
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+
+        function updatePointerCoords(clientX, clientY) {
+            pointer.x = (clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+            mouseX = pointer.x;
+            mouseY = pointer.y;
+        }
+
+        function handlePointerMove(clientX, clientY) {
+            updatePointerCoords(clientX, clientY);
+            raycaster.setFromCamera(pointer, camera);
+
+            if (appState === 'lobby') {
+                const hits = raycaster.intersectObjects(posterInteractables);
+                if (hits.length > 0) {
+                    const idx = hits[0].object.userData.filmIndex;
+                    document.body.style.cursor = 'pointer';
+                    if (hoveredPosterIndex !== idx) {
+                        hoveredPosterIndex = idx;
+                        const f = FILMS[idx];
+                        hoverHall.textContent = `${f.hall} • ${f.badge}`;
+                        hoverHall.style.color = f.accentHex;
+                        hoverTitle.textContent = f.title;
+                        hoverDesc.textContent = f.synopsis;
+                        hoverCard.classList.remove('opacity-0', 'translate-y-2');
+                    }
+                } else {
+                    hoveredPosterIndex = -1;
+                    document.body.style.cursor = 'default';
+                    hoverCard.classList.add('opacity-0', 'translate-y-2');
+                }
+            } else if (appState === 'theater') {
+                const screenHits = raycaster.intersectObject(cinemaScreenMesh);
+                if (screenHits.length > 0 && screenHits[0].uv) {
+                    const u = screenHits[0].uv.x * 2048;
+                    const v = (1 - screenHits[0].uv.y) * 1152;
+                    const overBtn = activeScreenButtons.some(
+                        b => u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h
+                    );
+                    document.body.style.cursor = overBtn ? 'pointer' : 'default';
+                } else {
+                    document.body.style.cursor = 'default';
+                }
+            } else {
+                document.body.style.cursor = 'default';
+            }
+        }
+
+        function handlePointerClick(clientX, clientY) {
+            updatePointerCoords(clientX, clientY);
+            raycaster.setFromCamera(pointer, camera);
+
+            if (appState === 'lobby') {
+                const hits = raycaster.intersectObjects(posterInteractables);
+                if (hits.length > 0) {
+                    const idx = hits[0].object.userData.filmIndex;
+                    selectFilm(idx);
+                }
+            } else if (appState === 'theater') {
+                const screenHits = raycaster.intersectObject(cinemaScreenMesh);
+                if (screenHits.length > 0 && screenHits[0].uv) {
+                    const u = screenHits[0].uv.x * 2048;
+                    const v = (1 - screenHits[0].uv.y) * 1152;
+                    for (const btn of activeScreenButtons) {
+                        if (u >= btn.x && u <= btn.x + btn.w && v >= btn.y && v <= btn.y + btn.h) {
+                            if (btn.action === 'selectFilm') {
+                                selectFilm(btn.filmIndex);
+                            } else if (btn.action === 'returnLobby') {
+                                returnToLobby();
+                            } else if (btn.action === 'copyEmail') {
+                                copyEmailToClipboard();
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        window.addEventListener('mousemove', e => handlePointerMove(e.clientX, e.clientY));
+        window.addEventListener('click', e => handlePointerClick(e.clientX, e.clientY));
+        window.addEventListener('touchend', e => {
+            if (e.changedTouches && e.changedTouches.length > 0) {
+                const t = e.changedTouches[0];
+                handlePointerClick(t.clientX, t.clientY);
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // =========================================================================
+        // 14. BOUCLE D'ANIMATION 3D (PORTES, RIDEAUX, TRAVELLING & CHANGEMENT SALLE)
+        // =========================================================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            // Ouverture automatique des portes vitrées d'entrée à l'arrivée
+            entranceDoorProgress = THREE.MathUtils.lerp(entranceDoorProgress, 1, delta * 2.2);
+            glassDoorLeft.position.x = -0.9 - entranceDoorProgress * 1.65;
+            glassDoorRight.position.x = 0.9 + entranceDoorProgress * 1.65;
+
+            // Animation des spots d'affiches dans le hall
+            posterFrames.forEach((pf, idx) => {
+                const isHovered = hoveredPosterIndex === idx;
+                const targetIntensity = isHovered ? 1.45 : 0.55;
+                pf.light.intensity = THREE.MathUtils.lerp(pf.light.intensity, targetIntensity, delta * 6);
+            });
+
+            // Machine à états caméra & transitions de salles
+            if (appState === 'lobby') {
+                doorOpenProgress = THREE.MathUtils.lerp(doorOpenProgress, 0, delta * 3.5);
+                curtainOpenProgress = THREE.MathUtils.lerp(curtainOpenProgress, 0, delta * 3.5);
+
+                targetCamPos.set(
+                    LOBBY_CAM_POS.x + mouseX * 1.35,
+                    LOBBY_CAM_POS.y + mouseY * 0.45,
+                    LOBBY_CAM_POS.z
+                );
+                targetLookAt.set(
+                    LOBBY_LOOK_AT.x + mouseX * 2.8,
+                    LOBBY_LOOK_AT.y + mouseY * 0.9,
+                    LOBBY_LOOK_AT.z
+                );
+                theaterHouseLight.intensity = THREE.MathUtils.lerp(theaterHouseLight.intensity, 0.82, delta * 3);
+            } else if (appState === 'entering') {
+                doorOpenProgress = THREE.MathUtils.lerp(doorOpenProgress, 1, delta * 3.5);
+                targetCamPos.copy(THEATER_CAM_POS);
+                targetLookAt.copy(THEATER_LOOK_AT);
+
+                if (currentCamPos.z < 6.5) {
+                    curtainOpenProgress = THREE.MathUtils.lerp(curtainOpenProgress, 1, delta * 2.6);
+                    theaterHouseLight.intensity = THREE.MathUtils.lerp(theaterHouseLight.intensity, 0.26, delta * 2.5);
+                }
+                if (currentCamPos.distanceTo(THEATER_CAM_POS) < 0.25 && curtainOpenProgress > 0.94) {
+                    appState = 'theater';
+                }
+            } else if (appState === 'theater') {
+                doorOpenProgress = THREE.MathUtils.lerp(doorOpenProgress, 0, delta * 2.5);
+                curtainOpenProgress = THREE.MathUtils.lerp(curtainOpenProgress, 1, delta * 4);
+                theaterHouseLight.intensity = THREE.MathUtils.lerp(theaterHouseLight.intensity, 0.26, delta * 3);
+
+                targetCamPos.set(
+                    THEATER_CAM_POS.x + mouseX * 0.28,
+                    THEATER_CAM_POS.y + mouseY * 0.16,
+                    THEATER_CAM_POS.z
+                );
+                targetLookAt.copy(THEATER_LOOK_AT);
+            } else if (appState === 'leaving') {
+                curtainOpenProgress = THREE.MathUtils.lerp(curtainOpenProgress, 0, delta * 4.5);
+                doorOpenProgress = THREE.MathUtils.lerp(doorOpenProgress, 1, delta * 3.5);
+                theaterHouseLight.intensity = THREE.MathUtils.lerp(theaterHouseLight.intensity, 0.82, delta * 3);
+
+                targetCamPos.copy(LOBBY_CAM_POS);
+                targetLookAt.copy(LOBBY_LOOK_AT);
+
+                if (currentCamPos.distanceTo(LOBBY_CAM_POS) < 0.4) {
+                    appState = 'lobby';
+                }
+            } else if (appState === 'switching') {
+                const nextFilm = FILMS[pendingFilmIndex];
+
+                if (switchPhase === 0) {
+                    // Phase 0 : Fermeture lente des rideaux et retour dans le hall face à la nouvelle affiche
+                    curtainOpenProgress = THREE.MathUtils.lerp(curtainOpenProgress, 0, delta * 2.4);
+                    doorOpenProgress = THREE.MathUtils.lerp(doorOpenProgress, 1, delta * 2.2);
+                    theaterHouseLight.intensity = THREE.MathUtils.lerp(theaterHouseLight.intensity, 0.82, delta * 2.0);
+
+                    targetCamPos.set(nextFilm.posterX * 0.45, 2.55, 16.2);
+                    targetLookAt.set(nextFilm.posterX, nextFilm.posterY, nextFilm.posterZ);
+
+                    if (currentCamPos.z > 14.8 && curtainOpenProgress < 0.08) {
+                        activeFilmIndex = pendingFilmIndex;
+                        applyFilmAtmosphere(nextFilm);
+                        renderFilmOnCinemaScreen(activeFilmIndex);
+                        updateMarqueeSign(`${nextFilm.hall} • ${nextFilm.title}`, nextFilm.accentHex, nextFilm.secondaryHex);
+                        switchPhase = 1;
+                    }
+                } else if (switchPhase === 1) {
+                    // Phase 1 : Rentrée posée dans la nouvelle salle et ouverture des rideaux
+                    doorOpenProgress = THREE.MathUtils.lerp(doorOpenProgress, 1, delta * 2.2);
+                    targetCamPos.copy(THEATER_CAM_POS);
+                    targetLookAt.copy(THEATER_LOOK_AT);
+
+                    if (currentCamPos.z < 6.0) {
+                        curtainOpenProgress = THREE.MathUtils.lerp(curtainOpenProgress, 1, delta * 1.8);
+                        theaterHouseLight.intensity = THREE.MathUtils.lerp(theaterHouseLight.intensity, 0.26, delta * 1.8);
+                    }
+                    if (currentCamPos.distanceTo(THEATER_CAM_POS) < 0.25 && curtainOpenProgress > 0.94) {
+                        appState = 'theater';
+                    }
+                }
+            }
+
+            // Interpolation fluide de la caméra (ralentie lors d'un changement de salle)
+            const camSpeed = appState === 'switching' ? 1.55 : 3.2;
+            const lookSpeed = appState === 'switching' ? 2.0 : 4.0;
+            currentCamPos.lerp(targetCamPos, delta * camSpeed);
+            currentLookAt.lerp(targetLookAt, delta * lookSpeed);
+            camera.position.copy(currentCamPos);
+            camera.lookAt(currentLookAt);
+
+            // Rotation des doubles portes battantes du hall
+            doorLeftPivot.rotation.y = -doorOpenProgress * (Math.PI * 0.56);
+            doorRightPivot.rotation.y = doorOpenProgress * (Math.PI * 0.56);
+
+            // Coulissement des rideaux de scène complètement hors de l'écran
+            curtainLeft.position.x = -3.75 - curtainOpenProgress * 7.85;
+            curtainRight.position.x = 3.75 + curtainOpenProgress * 7.85;
+            // Légère respiration hypnotique du faisceau et vacillement subtil de lampe vintage
+            beamMat.opacity = curtainOpenProgress * (0.035 + Math.sin(elapsed * 2.1) * 0.006);
+            lobbyRedLight1.intensity = 1.55 + Math.sin(elapsed * 7.5) * 0.06;
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            animate();
+        };
+    </script>
+</body>
+</html>
